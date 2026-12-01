@@ -253,11 +253,36 @@ function C.Apply()
   end
   f:Show()
   if mode == "idle" or mode == "swing" then ShowSwingIdle() end
-  -- Blizzard's own cast bar is replaced by this one
-  for _, name in ipairs({ "PlayerCastingBarFrame", "CastingBarFrame" }) do
-    if _G[name] then ns.HideBlizzard(_G[name], ns.db.hideBlizzCast) end
-  end
+  C.ApplyBlizzCast()
   C.ApplyFlare()
+end
+
+-- Blizzard's own cast bar is replaced by this one. It's switched off the way Blizzard itself does when
+-- another bar takes its place (SetAndUpdateShowCastbar, CastingBarFrame.lua: it then never shows on a
+-- cast). Hiding it by parking it on a hidden frame (1.5.1) didn't last: Edit Mode's "lock to player
+-- frame" puts it back on the player frame (PlayerFrame_AttachCastBar) at every login and loading
+-- screen. If Blizzard switches it back on (when another bar stops replacing it), it's switched off
+-- again. Clients without the switch: parked as before.
+local castHooked = false
+function C.ApplyBlizzCast()
+  local hide = ns.db.hideBlizzCast and true or false
+  local pc = _G.PlayerCastingBarFrame
+  if type(pc) == "table" and type(pc.SetAndUpdateShowCastbar) == "function" then
+    if not castHooked then
+      hooksecurefunc(pc, "SetAndUpdateShowCastbar", function(self, show)
+        if show and ns.db.hideBlizzCast then self:SetAndUpdateShowCastbar(false) end
+      end)
+      castHooked = true
+    end
+    pc:SetAndUpdateShowCastbar(not hide)
+    ns.HideBlizzard(pc, false) -- (puts back a bar 1.5.1 parked this session)
+    C.blizzCast = "switched " .. (hide and "off" or "on")
+  elseif type(pc) == "table" then
+    ns.HideBlizzard(pc, hide)
+    C.blizzCast = hide and "parked (no switch on this client)" or "shown"
+  end
+  local old = _G.CastingBarFrame
+  if type(old) == "table" and old ~= pc then ns.HideBlizzard(old, hide) end
 end
 
 -- FlareUI's own cast bar and Main Hand swing bar (FlareUI makes them after login,
@@ -282,6 +307,11 @@ function C.DebugLines()
     f:GetWidth() or 0, f:GetHeight() or 0, tostring(p), tostring(rp), x or 0, y or 0, tostring(f:GetFrameStrata()), f:GetFrameLevel() or 0)
   L[#L + 1] = "mode: " .. mode .. ", swing event: " .. tostring(C.swingEventOK)
   L[#L + 1] = "tracking: " .. Tracked().text
+  local pc = _G.PlayerCastingBarFrame
+  if type(pc) == "table" then
+    L[#L + 1] = format("Blizzard's cast bar: %s, its switch %s, on %s", tostring(C.blizzCast or "not set"),
+      tostring(pc.showCastbar), tostring(pc.GetParent and pc:GetParent() and pc:GetParent().GetName and pc:GetParent():GetName() or "?"))
+  end
   for _, name in ipairs({ "PlayerCastingBarFrame", "FlareUI_UF_PlayerCastBar", Tracked().flare }) do
     local o = _G[name]
     L[#L + 1] = name .. ": " .. (o and format("exists, visible=%s, alpha=%.2f", tostring(o:IsVisible()), o:GetEffectiveAlpha() or 0) or "not found")
