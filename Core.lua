@@ -9,7 +9,8 @@ function ns.Print(...) print("|cff66bbffStormbar:|r", ...) end
 ns.DEFAULTS = {
   locked        = true,
   editMode      = true,  -- movable while Blizzard's Edit Mode is open
-  snapGrid      = true,  -- in Edit Mode, drop onto Blizzard's grid (when its Snap is on)
+  snapGrid      = true,  -- in Edit Mode, snap to Blizzard's grid while it shows
+  snapFrames    = true,  -- snap to the frames nearby and the screen's edges and middle (1.7.0)
   hideBlizzCast = true,  -- hide Blizzard's cast bar (Stormbar replaces it)
   hideFlareCast = true,  -- hide FlareUI's Player Cast Bar (it replaces Blizzard's when FlareUI is on)
   hideFlareSwing = true, -- hide FlareUI's swing bar for the weapon Stormbar tracks
@@ -149,153 +150,52 @@ end
 ---------------------------------------------------------------------------
 ns.movers = {}
 
--- Snap `frame` onto Blizzard's Edit Mode grid: the grid's lines run from the screen centre every
--- `gridSpacing`. On each axis the frame's nearest edge (or its centre) moves onto the nearest line.
--- Only while Edit Mode is open with its grid shown and Snap enabled.
-local function SnapToGrid(frame)
-  local emf = _G.EditModeManagerFrame
-  local grid = emf and emf.Grid
-  if not (ns.inEditMode and ns.db.snapGrid and grid and grid:IsShown()) then return end
-  if emf.IsSnapEnabled and not emf:IsSnapEnabled() then return end
-  local spacing = grid.gridSpacing
-  if not spacing or spacing <= 0 then return end
-
-  -- work in screen pixels so different scales line up
-  local gs, fs = grid:GetEffectiveScale(), frame:GetEffectiveScale()
-  local gcx, gcy = grid:GetCenter()
-  local l, r, t, b = frame:GetLeft(), frame:GetRight(), frame:GetTop(), frame:GetBottom()
-  if not (gcx and l and r and t and b) then return end
-  gcx, gcy, spacing = gcx * gs, gcy * gs, spacing * gs
-  l, r, t, b = l * fs, r * fs, t * fs, b * fs
-
-  local function shift(origin, ...)
-    local best
-    for i = 1, select("#", ...) do
-      local v = select(i, ...)
-      local d = (origin + math.floor((v - origin) / spacing + 0.5) * spacing) - v
-      if not best or math.abs(d) < math.abs(best) then best = d end
-    end
-    return best
-  end
-  local dx = shift(gcx, l, (l + r) / 2, r)
-  local dy = shift(gcy, t, (t + b) / 2, b)
-
-  frame:ClearAllPoints()
-  frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", (l + dx) / fs, (t + dy) / fs)
-end
-ns.SnapToGrid = SnapToGrid
-
+-- A piece that can be moved (Edit Mode, or unlocked): EditMode.lua gives it Edit Mode's box,
+-- snapping, arrow keys and panel (1.7.0, as Hereabouts). Positions are saved per piece.
 function ns.RegisterMover(key, frame, label, default)
   frame:SetMovable(true)
   frame:SetClampedToScreen(true)
   if frame.SetDontSavePosition then frame:SetDontSavePosition(true) end
-  local o = CreateFrame("Frame", nil, frame, "BackdropTemplate")
-  o:SetAllPoints()
-  o:SetFrameLevel(frame:GetFrameLevel() + 20)
-  o:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
-  o:SetBackdropColor(0.2, 0.5, 1, 0.25)
-  o:SetBackdropBorderColor(0.4, 0.7, 1, 0.9)
-  o.text = o:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  o.text:SetPoint("CENTER"); o.text:SetText(label)
-  o:EnableMouse(true)
-  o:RegisterForDrag("LeftButton")
-  o:SetScript("OnDragStart", function()
-    o.dragged = true
-    if not InCombatLockdown() then frame:StartMoving() end
-  end)
-  o:SetScript("OnMouseDown", function() o.dragged = false end)
-  -- a click (not a drag) selects the piece and opens its settings, like Blizzard's Edit Mode
-  o:SetScript("OnMouseUp", function(_, mouse)
-    if not o.dragged and mouse == "LeftButton" and ns.OpenPieceDialog then ns.OpenPieceDialog(key) end
-  end)
-  o:SetScript("OnDragStop", function()
-    frame:StopMovingOrSizing()
-    if frame.SetUserPlaced then pcall(frame.SetUserPlaced, frame, false) end
-    SnapToGrid(frame)
-    local p, _, rp, x, y = frame:GetPoint()
-    ns.db.pos[key] = { p, rp, x, y }
-    if ns.OpenPieceDialog then ns.OpenPieceDialog(key) end -- dragging also selects it
-  end)
-  o:Hide()
-  ns.movers[key] = { frame = frame, overlay = o, default = default }
+  ns.movers[key] = { frame = frame, label = label, default = default }
 end
 
+-- Its saved place: 1.7.0's (v = 2) is attached to what it snapped to (rel, a frame's global name;
+-- the screen when nil), offsets in UIParent units; if that frame is gone, its last spot on the
+-- screen (abs: left, top). Older saves: { point, relPoint, x, y } on the screen, in the bar's units.
 function ns.PlaceMover(key)
   local m = ns.movers[key]
   if not m then return end
   ns.OutOfCombat("place" .. key, function()
+    local f = m.frame
     local p = ns.db.pos[key] or m.default
-    m.frame:ClearAllPoints()
-    m.frame:SetPoint(p[1], UIParent, p[2], p[3], p[4])
+    if f.SetUserPlaced then pcall(f.SetUserPlaced, f, false) end -- (no layout-cache position)
+    f:ClearAllPoints()
+    if p.v then
+      local s = f:GetScale()
+      local rel = p.rel and _G[p.rel]
+      local ok = false
+      if p.rel == nil or (type(rel) == "table" and rel.GetLeft) then
+        ok = pcall(f.SetPoint, f, p[1], rel or UIParent, p[2], p[3] / s, p[4] / s)
+      end
+      if not ok and p.abs then
+        f:ClearAllPoints()
+        f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", p.abs[1] / s, p.abs[2] / s)
+      end
+    else
+      f:SetPoint(p[1], UIParent, p[2], p[3], p[4])
+    end
+    if ns.EditMode then ns.EditMode.Refresh() end
   end)
 end
 
 -- Movable when unlocked, or while Blizzard's Edit Mode is open (if that option is on).
 ns.inEditMode = false
 function ns.ApplyLock()
-  local editing = ns.db.editMode and ns.inEditMode
-  local movable = not ns.db.locked or editing
-  if not movable and ns.ClosePieceDialog then ns.ClosePieceDialog() end
-  -- arrow-key nudging: only while a piece is selected
-  if not InCombatLockdown() then ns.nudgeKeys:SetShown(movable and ns.selected ~= nil) end
-  for key, m in pairs(ns.movers) do
-    local o = m.overlay
-    o:SetShown(movable)
-    -- selected: Blizzard's Edit Mode yellow; otherwise its blue (lighter when just unlocked)
-    if movable and ns.selected == key then
-      o:SetBackdropColor(1, 0.82, 0, 0.25); o:SetBackdropBorderColor(1, 0.82, 0, 1)
-    elseif editing then
-      o:SetBackdropColor(0.1, 0.45, 1, 0.35); o:SetBackdropBorderColor(0.3, 0.75, 1, 1)
-    else
-      o:SetBackdropColor(0.2, 0.5, 1, 0.25); o:SetBackdropBorderColor(0.4, 0.7, 1, 0.9)
-    end
-  end
-end
-
-local function SetEditMode(on)
-  ns.inEditMode = on
-  if ns.db then ns.ApplyLock() end
+  if ns.EditMode then ns.EditMode.Update() end
 end
 function ns.HookEditMode()
-  if EventRegistry and EventRegistry.RegisterCallback then
-    EventRegistry:RegisterCallback("EditMode.Enter", function() SetEditMode(true) end, ns)
-    EventRegistry:RegisterCallback("EditMode.Exit", function() SetEditMode(false) end, ns)
-  end
-  -- fallback: watch the Edit Mode window itself
-  local emf = _G.EditModeManagerFrame
-  if emf and emf.HookScript then
-    emf:HookScript("OnShow", function() SetEditMode(true) end)
-    emf:HookScript("OnHide", function() SetEditMode(false) end)
-  end
+  if ns.EditMode then ns.EditMode.Hook() end
 end
-
--- Arrow keys nudge the selected piece (1 px, Shift: 10 px), like Blizzard's Edit Mode.
--- Only while a piece is selected; other keys pass through to the game as normal.
-function ns.Nudge(key, dx, dy)
-  local m = ns.movers[key]
-  if not m or InCombatLockdown() then return end
-  local p, _, rp, x, y = m.frame:GetPoint()
-  if not p then return end
-  m.frame:ClearAllPoints()
-  m.frame:SetPoint(p, UIParent, rp, (x or 0) + dx, (y or 0) + dy)
-  ns.db.pos[key] = { p, rp, (x or 0) + dx, (y or 0) + dy }
-end
-
-local NUDGE = { UP = { 0, 1 }, DOWN = { 0, -1 }, LEFT = { -1, 0 }, RIGHT = { 1, 0 } }
-local keys = CreateFrame("Frame", "StormbarNudgeKeys", UIParent)
-keys:Hide()
-keys:EnableKeyboard(true)
-keys:SetScript("OnKeyDown", function(self, key)
-  local d = NUDGE[key]
-  if d and ns.selected and not InCombatLockdown() then
-    self:SetPropagateKeyboardInput(false) -- this arrow press moves the bar, not your character
-    local step = IsShiftKeyDown() and 10 or 1
-    ns.Nudge(ns.selected, d[1] * step, d[2] * step)
-  elseif not InCombatLockdown() then
-    self:SetPropagateKeyboardInput(true)  -- every other key works as normal
-  end
-end)
-ns.nudgeKeys = keys
 
 function ns.ResetPosition(key)
   ns.db.pos[key] = nil

@@ -10,7 +10,7 @@ Swing timer while you fight, cast bar while you cast, then right back to the swi
 - **Clear feedback:** flashes your success color when a cast goes off, red when it's interrupted.
 - **FlareUI style:** matches FlareUI's borders and bars when installed.
 - **Replaces clutter:** can hide Blizzard's and FlareUI's cast and swing bars.
-- **Edit Mode:** drag, snap to grid, nudge with arrow keys, click for options.
+- **Edit Mode:** works like Blizzard's own frames and Hereabouts: drag it, snap it to your unit frame, the action bars, the minimap or Edit Mode's grid (it stays attached to the frame you place it against; hold Shift to place it freely), nudge it with the arrow keys, click it for its options.
 
 ## Quick start
 1. Type `/stormbar` (or `/stb`) and pick your weapon.
@@ -21,6 +21,7 @@ Swing timer while you fight, cast bar while you cast, then right back to the swi
 |---|---|
 | `/stb` | Open settings |
 | `/stb unlock` / `lock` | Move the bar without Edit Mode |
+| `/stb editmode` | What Edit Mode offers on this client (for bug reports) |
 | `/stb reset` | Reset its position |
 | `/stb debug` | Show what the bar sees |
 | `/stb report` | Bugs & Feedback: the form's link and a line to paste into it |
@@ -36,6 +37,7 @@ New versions come out every **Wednesday at 12:00 UTC** (8 PM Philippine time, 8 
 Found a bug, have feedback or want a feature? Click **Bugs & Feedback** at the top right of the settings window (or type `/stb report`): it gives you the form's link and, for a bug, a line to paste into it with everything we need. Or [open an issue](https://github.com/califaxop/stormbar/issues/new/choose) directly: there's a short form for each.
 
 ## Recent changes
+- **1.7.0:** We've made Edit Mode work like Hereabouts': Blizzard's own blue box (gold when selected), snapping to your unit frame, the action bars, the minimap and the screen's middle with gold guide lines, staying attached to the frame you place it against, arrow keys that keep moving while held, and Edit Mode's own dialog for the bar's options.
 - **1.6.0:** We've made casts stand out from swings: the bar turns blue while you cast (choose your own in Cast colour and Channel colour), and the spell's icon and the weapon's icon each have their own switch (Spell icon while casting, Weapon icon).
 - **1.5.2:** We've fixed Blizzard's cast bar showing again alongside Stormbar's after a loading screen or Edit Mode, with "Hide Blizzard's cast bar" on: it now stays hidden.
 - **1.5.1:** We've added a Changelogs tab to the settings window (the note icon at the end of the icon row): the latest changes to each of our addons you have installed.

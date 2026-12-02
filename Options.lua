@@ -4,7 +4,7 @@ local _, ns = ...
 local UI = ns.UI
 
 local function ApplyAll()
-  ns.CastSwing.Apply(); ns.ApplyLock()
+  ns.CastSwing.Apply(); ns.PlaceMover("castSwing"); ns.ApplyLock()
 end
 ns.ApplyAll = ApplyAll
 
@@ -53,6 +53,7 @@ local function BarOptions(R)
   R:Swatch("Channel colour", function() return S("castSwing.channelColor")[1]() end, ApplyAll, "The bar's colour while you channel.")
   R:Swatch("Cast done colour", function() return S("castSwing.doneColor")[1]() end, ApplyAll, "The bar's colour when a cast goes off.")
 end
+ns.BarOptions = BarOptions -- (also Edit Mode's panel, EditMode.lua)
 
 ---------------------------------------------------------------------------
 -- Report a bug (the title bar's button, /stb report): the line to paste and its counters
@@ -126,8 +127,9 @@ local function BuildWindow()
         R:Section("Moving")
         R:Check("Unlocked (drag to move)", S("locked", true), ApplyAll)
         R:Check("Move in Edit Mode", S("editMode"), ApplyAll)
-        R:Check("Snap to Edit Mode's grid", S("snapGrid"), ApplyAll)
-        R:Note("In Edit Mode, click the bar for its options; arrow keys nudge it (Shift: 10 px).")
+        R:Check("Snap to frames", S("snapFrames"), ApplyAll, "While you drag it: your unit frame, the action bars, the minimap, the chat... and the screen's edges and middle. Placed against a frame, the bar follows it.")
+        R:Check("Snap to Edit Mode's grid", S("snapGrid"), ApplyAll, "While Edit Mode's grid shows.")
+        R:Note("In Edit Mode, click the bar for its options; arrow keys nudge it (Shift: 10). Hold Shift while dragging to place it freely.")
       end },
       { "Other Cast Bars", "The cast and swing bars Stormbar takes the place of.", function(_, R)
         R:Section("Replace other bars")
@@ -175,51 +177,6 @@ local function CreateOptions()
 end
 
 ---------------------------------------------------------------------------
--- Edit Mode dialog: click the bar in Edit Mode (or while unlocked) for its options.
----------------------------------------------------------------------------
-local dialog
-local function BuildDialog()
-  dialog = UI.Window("StormbarPieceDialog", 470, 100, "Swing / Cast")
-  local R = UI.Rows(dialog, { width = 470, label = 22, control = 150, y = -34 })
-  BarOptions(R)
-  local reset = UI.Button(dialog, "Reset position", 130, function() ns.ResetPosition("castSwing") end)
-  reset:SetPoint("TOPLEFT", 20, R.y - 8)
-  dialog:SetHeight(-R.y + 8 + 22 + 18)
-  dialog.Refresh = R.Refresh
-  -- closing it (its close button, or Esc) ends the selection too
-  dialog:HookScript("OnHide", function() if ns.selected then ns.selected = nil; ns.ApplyLock() end end)
-  dialog:Hide()
-end
-
-function ns.OpenPieceDialog(key)
-  if not dialog then BuildDialog() end
-  dialog.Refresh()
-  ns.selected = key
-  ns.ApplyLock()
-  local m = ns.movers[key]
-  dialog:ClearAllPoints()
-  local top = m.frame:GetTop() and m.frame:GetTop() * m.frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
-  if top and top + dialog:GetHeight() + 20 < UIParent:GetHeight() then
-    dialog:SetPoint("BOTTOM", m.frame, "TOP", 0, 14)
-  else
-    dialog:SetPoint("TOP", m.frame, "BOTTOM", 0, -14)
-  end
-  -- Pin it to the screen where it opened: if it stayed attached to the bar, changing the
-  -- bar's width/height/scale would drag the dialog (and the slider under your mouse) along.
-  local left, dtop = dialog:GetLeft(), dialog:GetTop()
-  if left and dtop then
-    dialog:ClearAllPoints()
-    dialog:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, dtop)
-  end
-  dialog:Show()
-end
-
-function ns.ClosePieceDialog()
-  if dialog then dialog:Hide() end
-  if ns.selected then ns.selected = nil; ns.ApplyLock() end
-end
-
----------------------------------------------------------------------------
 -- Start-up and slash commands
 ---------------------------------------------------------------------------
 local ev = CreateFrame("Frame")
@@ -249,6 +206,8 @@ SlashCmdList.STORMBAR = function(msg)
     ns.CastSwing.Debug()
   elseif cmd == "report" then
     ns.ShowBugReport()
+  elseif cmd == "editmode" then
+    for _, l in ipairs(ns.EditMode.Report()) do ns.Print(l) end
   elseif cmd == "reset" then
     ns.ResetPosition("castSwing"); ns.Print("position reset.")
   else

@@ -369,6 +369,7 @@ function UI.Rows(p, opts)
   opts = opts or {}
   local WIDTH, LABEL_X, CTRL_X = opts.width or 640, opts.label or 37, opts.control or 250
   local R = { y = opts.y or 0, n = 0, items = {}, ctrl = CTRL_X }
+  local LABEL_FONT = opts.labelFont or "GameFontNormal" -- (Edit Mode's dialog: white, GameFontHighlight)
   local function Index(label, frame, y)
     if opts.index and type(label) == "string" and label ~= "" then
       opts.index[#opts.index + 1] = { label = label, page = opts.page, frame = frame, y = y }
@@ -387,7 +388,7 @@ function UI.Rows(p, opts)
   function R.Row(_, label, tip, indent, height)
     local row = CreateFrame("Frame", nil, p)
     row:SetPoint("TOPLEFT", 0, R.y); row:SetSize(WIDTH, height or ROW)
-    local l = UI.Font(row, "GameFontNormal", label)
+    local l = UI.Font(row, LABEL_FONT, label)
     l:SetPoint("LEFT", LABEL_X + (indent and 20 or 0), 0); l:SetPoint("RIGHT", row, "LEFT", CTRL_X - 10, 0)
     l:SetWordWrap(true); l:SetMaxLines(2)
     row.label = l
@@ -412,7 +413,7 @@ function UI.Rows(p, opts)
     R:Track(c)
     c:SetPoint("LEFT", x or CTRL_X, 0)
     local sa = c.SetActive
-    c.SetActive = function(on) if sa then sa(on) end; row.label:SetFontObject(on and "GameFontNormal" or "GameFontDisable") end
+    c.SetActive = function(on) if sa then sa(on) end; row.label:SetFontObject(on and LABEL_FONT or "GameFontDisable") end
     return c, row
   end
   function R.Check(_, label, opt, onChange, tip, indent)
