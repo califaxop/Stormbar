@@ -81,6 +81,27 @@ local castGUID            -- the cast on the bar (events about other casts are i
 local castName
 local failAt, pendingUntil, pendingText = 0, 0, nil
 
+-- How long to wait for the game to confirm a cast before showing "Interrupted" (1.7.1): moving in
+-- the last moment, the client says "interrupted" and the server confirms the cast went off one
+-- round trip later. So the waits follow your latency (GetNetStats: the higher of home and world,
+-- capped at 1 s; read each time, as it changes), never shorter than before (1.2.1's 0.3 s and 0.6 s).
+local function Latency()
+  if type(GetNetStats) ~= "function" then return nil end
+  local ok, _, _, home, world = pcall(GetNetStats)
+  if not ok then return nil end
+  local function ms(v) if ns.Readable(v) and type(v) == "number" and v > 0 then return v end return 0 end
+  local l = math.max(ms(home), ms(world))
+  if l <= 0 then return nil end
+  return math.min(l, 1000) / 1000
+end
+C.Latency = Latency
+-- (1) an interrupt this close to the cast's end waits this long for the confirmation;
+-- (2) a confirmation this soon after "Interrupted" showed still turns it green
+function C.Windows()
+  local lat = Latency() or 0
+  return math.max(0.3, lat + 0.15), math.max(0.6, lat * 1.5 + 0.2)
+end
+
 local function SwingColor()
   return ns.UsingFlare() and Tracked().color or COLORS.swing
 end
@@ -129,7 +150,8 @@ end
 -- a cast (or channel) that completed: the full bar flashes green for a moment. Also overrides an
 -- interrupt shown in the last moment, when the game then confirms the cast went through.
 local function CastDone()
-  local lateFail = (mode == "fail" and GetTime() - failAt < 0.6)
+  local _, late = C.Windows()
+  local lateFail = (mode == "fail" and GetTime() - failAt < late)
   if mode ~= "cast" and mode ~= "channel" and mode ~= "pending" and not lateFail then return end
   mode = "done"; failUntil = GetTime() + 0.4
   SetColor(ns.db.castSwing.doneColor or COLORS.done); bar:SetValue(1); spark:Hide(); SetRight("")
@@ -142,12 +164,13 @@ local function EndCast(failed)
     local now = GetTime()
     -- moving in the last moment: the client says "interrupted" before the server confirms the cast
     -- went through. Wait a moment for that before showing red.
-    if mode == "cast" and now >= castEnd - 0.3 then
-      mode = "pending"; pendingUntil = now + 0.3; pendingText = failed
+    local wait, late = C.Windows()
+    if mode == "cast" and now >= castEnd - wait then
+      mode = "pending"; pendingUntil = now + wait; pendingText = failed
       bar:SetValue(1); spark:Hide(); SetRight("")
       return
     end
-    mode = "fail"; failUntil = now + 0.5; failAt = now
+    mode = "fail"; failUntil = now + math.max(0.5, late); failAt = now
     SetColor(COLORS.fail); bar:SetValue(1); spark:Hide()
     leftText:SetText(failed); SetRight("")
   elseif mode == "channel" and GetTime() >= castEnd - 0.25 then
@@ -166,7 +189,7 @@ f:SetScript("OnUpdate", function()
       if mode == "channel" then CastDone(); return end
       -- a cast: hold it full until the game says it went off (then green) or stopped
       bar:SetValue(1); spark:Hide(); SetRight("")
-      if now > castEnd + 0.5 then ShowSwingIdle() end
+      if now > castEnd + math.max(0.5, (C.Windows()) + 0.2) then ShowSwingIdle() end
       return
     end
     if mode == "channel" then p = 1 - p end
@@ -176,7 +199,8 @@ f:SetScript("OnUpdate", function()
   elseif mode == "pending" then
     -- no confirmation came: it really was interrupted
     if now >= pendingUntil then
-      mode = "fail"; failUntil = now + 0.5; failAt = now
+      local _, late = C.Windows()
+      mode = "fail"; failUntil = now + math.max(0.5, late); failAt = now
       SetColor(COLORS.fail); leftText:SetText(pendingText or (_G.INTERRUPTED or "Interrupted"))
     end
   elseif mode == "fail" or mode == "done" then
@@ -311,6 +335,10 @@ function C.DebugLines()
     tostring(f:IsShown()), tostring(f:IsVisible()), f:GetEffectiveAlpha() or 0, f:GetEffectiveScale() or 0,
     f:GetWidth() or 0, f:GetHeight() or 0, tostring(p), tostring(rp), x or 0, y or 0, tostring(f:GetFrameStrata()), f:GetFrameLevel() or 0)
   L[#L + 1] = "mode: " .. mode .. ", swing event: " .. tostring(C.swingEventOK)
+  local lat = Latency()
+  local wait, late = C.Windows()
+  L[#L + 1] = format("latency %s: waits %.2f s for a cast's confirmation, %.2f s to turn a red \"Interrupted\" green",
+    lat and format("%d ms", lat * 1000 + 0.5) or "unknown", wait, late)
   L[#L + 1] = "tracking: " .. Tracked().text
   local pc = _G.PlayerCastingBarFrame
   if type(pc) == "table" then

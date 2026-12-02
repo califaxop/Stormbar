@@ -37,6 +37,7 @@ New versions come out every **Wednesday at 12:00 UTC** (8 PM Philippine time, 8 
 Found a bug, have feedback or want a feature? Click **Bugs & Feedback** at the top right of the settings window (or type `/stb report`): it gives you the form's link and, for a bug, a line to paste into it with everything we need. Or [open an issue](https://github.com/califaxop/stormbar/issues/new/choose) directly: there's a short form for each.
 
 ## Recent changes
+- **1.7.1:** The bar now waits for the game to confirm a cast according to your latency, so a cast that goes off while you move at the last moment flashes green instead of showing "Interrupted", even on a slow connection.
 - **1.7.0:** We've made Edit Mode work like Hereabouts': Blizzard's own blue box (gold when selected), snapping to your unit frame, the action bars, the minimap and the screen's middle with gold guide lines, staying attached to the frame you place it against, arrow keys that keep moving while held, and Edit Mode's own dialog for the bar's options.
 - **1.6.0:** We've made casts stand out from swings: the bar turns blue while you cast (choose your own in Cast colour and Channel colour), and the spell's icon and the weapon's icon each have their own switch (Spell icon while casting, Weapon icon).
 - **1.5.2:** We've fixed Blizzard's cast bar showing again alongside Stormbar's after a loading screen or Edit Mode, with "Hide Blizzard's cast bar" on: it now stays hidden.
