@@ -389,7 +389,7 @@ local function MakePanel()
   p.where:SetPoint("TOP", 0, -40); p.where:SetWidth(PANEL_W - 50)
   -- the bar's options (the settings window's Bar page), then snapping
   local R = UI.Rows(p, { width = PANEL_W, label = 20, control = 140, y = -56, labelFont = "GameFontHighlight" })
-  if ns.BarOptions then ns.BarOptions(R) end
+  if ns.BarOptions then ns.BarOptions(R, 150) end
   local function S(key, default) return { function() local v = ns.db[key]; if v == nil then return default end return v end,
     function(v) ns.db[key] = v end } end
   R:Check("Snap to frames", S("snapFrames", true), nil, "Your unit frame, the action bars, the minimap, the chat... and the screen's edges and middle.")

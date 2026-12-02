@@ -40,11 +40,12 @@ local WEAPONS = {
 }
 
 -- The bar's options, shared by the settings window and the Edit Mode dialog, as rows in R
-local function BarOptions(R)
+local function BarOptions(R, sliderW) -- (sliderW: narrower in Edit Mode's dialog, so the value boxes fit)
+  sliderW = sliderW or 200
   R:Toggle("Weapon", 230, WEAPONS, S("swingWeapon"), ApplyAll, "Which swing to time.")
-  R:Slider("Scale", 0.5, 2, 0.01, S("scale"), pctf, ApplyAll, "Type an exact % in the box.", 100, 200)
-  R:Slider("Width", 100, 600, 1, S("castSwing.width"), px, ApplyAll, "Type an exact size in the box.", 1, 200)
-  R:Slider("Height", 8, 32, 1, S("castSwing.height"), px, ApplyAll, "Type an exact size in the box.", 1, 200)
+  R:Slider("Scale", 0.5, 2, 0.01, S("scale"), pctf, ApplyAll, "Type an exact % in the box.", 100, sliderW)
+  R:Slider("Width", 100, 600, 1, S("castSwing.width"), px, ApplyAll, "Type an exact size in the box.", 1, sliderW)
+  R:Slider("Height", 8, 32, 1, S("castSwing.height"), px, ApplyAll, "Type an exact size in the box.", 1, sliderW)
   R:Check("Weapon icon", S("castSwing.showIcon"), ApplyAll, "The weapon's icon beside the bar while it times your swings.")
   R:Check("Spell icon while casting", S("castSwing.showCastIcon"), ApplyAll, "The spell's icon beside the bar while you cast or channel, so casts stand out from swings.")
   R:Check("Time remaining", S("castSwing.showTime"), ApplyAll)
