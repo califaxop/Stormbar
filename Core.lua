@@ -15,7 +15,11 @@ ns.DEFAULTS = {
   hideFlareSwing = true, -- hide FlareUI's swing bar for the weapon Stormbar tracks
   swingWeapon   = "main", -- "main" | "off" | "ranged" (wands, guns, bows, thrown)
   scale         = 1.0,
-  castSwing     = { width = 260, height = 16, showIcon = true, showTime = true, hideIdle = false,
+  castSwing     = { width = 260, height = 16, showTime = true, hideIdle = false,
+                    showIcon = true,       -- the weapon's icon beside the bar while it times your swings
+                    showCastIcon = true,   -- the spell's icon while you cast or channel (1.6.0)
+                    castColor = { 0.30, 0.55, 1.00 },     -- the bar while casting (1.6.0: blue, unlike the swing's bronze)
+                    channelColor = { 0.30, 0.80, 0.30 },  -- ...while channelling
                     doneColor = { 0.20, 0.95, 0.30 } },  -- the bar's flash when a cast goes off
   pos           = {},
 }
@@ -47,6 +51,8 @@ function ns.LoadDB()
   if cs then
     cs.show = nil
     if cs.width == 0 then cs.width = 260 end -- "match the centre bar" no longer exists
+    -- 1.6.0: the one Icon switch became two (swings, casts): casts start as it was
+    if cs.showCastIcon == nil and cs.showIcon ~= nil then cs.showCastIcon = cs.showIcon end
   end
   Merge(StormbarDB, ns.DEFAULTS)
   ns.db = StormbarDB

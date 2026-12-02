@@ -45,9 +45,12 @@ local function BarOptions(R)
   R:Slider("Scale", 0.5, 2, 0.01, S("scale"), pctf, ApplyAll, "Type an exact % in the box.", 100, 200)
   R:Slider("Width", 100, 600, 1, S("castSwing.width"), px, ApplyAll, "Type an exact size in the box.", 1, 200)
   R:Slider("Height", 8, 32, 1, S("castSwing.height"), px, ApplyAll, "Type an exact size in the box.", 1, 200)
-  R:Check("Icon", S("castSwing.showIcon"), ApplyAll, "The weapon, or the spell while casting.")
+  R:Check("Weapon icon", S("castSwing.showIcon"), ApplyAll, "The weapon's icon beside the bar while it times your swings.")
+  R:Check("Spell icon while casting", S("castSwing.showCastIcon"), ApplyAll, "The spell's icon beside the bar while you cast or channel, so casts stand out from swings.")
   R:Check("Time remaining", S("castSwing.showTime"), ApplyAll)
   R:Check("Hide when idle", S("castSwing.hideIdle"), ApplyAll, "Hidden when you're not swinging or casting.")
+  R:Swatch("Cast colour", function() return S("castSwing.castColor")[1]() end, ApplyAll, "The bar's colour while you cast, so casts stand out from swings.")
+  R:Swatch("Channel colour", function() return S("castSwing.channelColor")[1]() end, ApplyAll, "The bar's colour while you channel.")
   R:Swatch("Cast done colour", function() return S("castSwing.doneColor")[1]() end, ApplyAll, "The bar's colour when a cast goes off.")
 end
 
@@ -61,9 +64,9 @@ local function BugReport()
   local _, class = UnitClass("player")
   local L = { format("Stormbar; client %s (%s), interface %s; %s %d", okB and tostring(build) or "?",
     okB and tostring(number) or "?", okB and tostring(toc) or "?", tostring(class), UnitLevel("player")) }
-  L[#L + 1] = format("settings: weapon %s, locked %s, Edit Mode %s, snap %s, hide Blizzard cast %s, hide FlareUI cast %s, hide FlareUI swing %s, scale %.2f, size %dx%d, icon %s, time %s, hide idle %s",
+  L[#L + 1] = format("settings: weapon %s, locked %s, Edit Mode %s, snap %s, hide Blizzard cast %s, hide FlareUI cast %s, hide FlareUI swing %s, scale %.2f, size %dx%d, weapon icon %s, spell icon %s, time %s, hide idle %s",
     tostring(db.swingWeapon), yes(db.locked), yes(db.editMode), yes(db.snapGrid), yes(db.hideBlizzCast), yes(db.hideFlareCast),
-    yes(db.hideFlareSwing), db.scale or 1, db.castSwing.width or 0, db.castSwing.height or 0, yes(db.castSwing.showIcon),
+    yes(db.hideFlareSwing), db.scale or 1, db.castSwing.width or 0, db.castSwing.height or 0, yes(db.castSwing.showIcon), yes(db.castSwing.showCastIcon),
     yes(db.castSwing.showTime), yes(db.castSwing.hideIdle))
   L[#L + 1] = format("FlareUI: %s; EllesmereUI: %s", yes(type(FlareUI) == "table"), yes(UI.HasEllesmere()))
   for _, l in ipairs(C.DebugLines()) do L[#L + 1] = l end

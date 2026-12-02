@@ -19,9 +19,12 @@ local icon = f:CreateTexture(nil, "ARTWORK")
 icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 local iconBorder = CreateFrame("Frame", nil, f) -- holds the icon's own border
 
--- Show `tex` beside the bar (nil hides the icon and its border).
-local function SetIcon(tex)
-  if tex and not isSecret(tex) and ns.db.castSwing.showIcon then
+-- Show `tex` beside the bar (nil hides the icon and its border). `cast`: a spell's icon (its own
+-- switch), else the weapon's.
+local function SetIcon(tex, cast)
+  local db = ns.db.castSwing
+  local on = cast and db.showCastIcon or (not cast and db.showIcon)
+  if tex and not isSecret(tex) and on then
     icon:SetTexture(tex); icon:Show()
     if iconBorder.SB_Border then iconBorder.SB_Border:Show() end
   else
@@ -49,7 +52,7 @@ rightText:SetPoint("RIGHT", -6, 0)
 leftText:SetPoint("RIGHT", rightText, "LEFT", -6, 0); leftText:SetWordWrap(false)
 
 local COLORS = {
-  cast    = { 1.00, 0.70, 0.00 },
+  cast    = { 0.30, 0.55, 1.00 },   -- (the settings' Cast colour; these are only the fallbacks)
   channel = { 0.30, 0.80, 0.30 },
   fail    = { 0.90, 0.20, 0.20 },
   done    = { 0.20, 0.95, 0.30 },  -- a cast that went off
@@ -107,12 +110,13 @@ local function StartCast(channel)
   if not name or isSecret(startMS) or isSecret(endMS) then return end
   mode = channel and "channel" or "cast"
   castStart, castEnd = startMS / 1000, endMS / 1000
-  SetColor(channel and COLORS.channel or COLORS.cast)
+  local cs = ns.db.castSwing
+  SetColor(channel and (cs.channelColor or COLORS.channel) or (cs.castColor or COLORS.cast))
   castName = ns.Readable(name) and name or ""
   -- some objects' casts come with the game's missing-text placeholder ("Opening - No Text")
   castName = castName:gsub("%s*%-%s*[Nn]o [Tt]ext%s*$", "")
   leftText:SetText(castName)
-  SetIcon(tex) -- the spell being cast
+  SetIcon(tex, true) -- the spell being cast
   f:SetAlpha(1)
 end
 
@@ -239,7 +243,8 @@ function C.Apply()
   -- room for the icon's border and the bar's border side by side, plus a small gap
   local gap = 2 * (out or 1) + 2
   bar:ClearAllPoints()
-  bar:SetPoint("TOPLEFT", f, "TOPLEFT", db.showIcon and (h + gap) or 0, 0)
+  -- (room for the icon if either is shown, so the bar doesn't jump when a cast starts)
+  bar:SetPoint("TOPLEFT", f, "TOPLEFT", (db.showIcon or db.showCastIcon) and (h + gap) or 0, 0)
   bar:SetPoint("BOTTOMRIGHT")
   bar:SetStatusBarTexture(ns.BarTexture())
   spark:SetHeight(h * 2.2)
